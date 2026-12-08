@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CBT 문제은행</title>
+  <meta name="robots" content="noindex">
+  <title>CCUS 기술 특론 CBT</title>
   <script src="questions.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -601,6 +602,13 @@
       .subject-card .name { font-size: 0.78rem; }
       .screen { padding: 20px 12px; }
     }
+
+    .week-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+    .week-grid .filter-btn { transition: all .2s ease-out; min-height: 40px; }
+    .ox-src { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #DDD; font-size: .82rem; color: #717171; line-height: 1.6; }
+    .screen.active { animation: fadeUp .3s ease-out; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } }
+    @media (prefers-reduced-motion: reduce) { .screen.active { animation: none; } }
   </style>
 </head>
 <body>
@@ -610,7 +618,7 @@
     <div class="logo">
       <div class="logo-icon">📚</div>
       <div>
-        <div class="logo-text">CBT 문제은행</div>
+        <div class="logo-text">CCUS 기술 특론 CBT</div>
         <div class="logo-sub">기말고사 대비</div>
       </div>
     </div>
@@ -624,39 +632,21 @@
   <div class="home-hero">
     <div class="home-hero-badge">🎯 기말고사 대비</div>
     <h1 class="home-title">어디서든<br>문제 풀기</h1>
-    <p class="home-desc">과목을 선택하고 원하는 학습 모드로 시작하세요</p>
+    <p class="home-desc">주차를 고르고 원하는 학습 모드로 시작하세요</p>
   </div>
 
-  <div class="section-label">과목 선택</div>
-  <div class="subject-grid">
-    <div class="subject-card selected" id="card-climate" onclick="toggleSubject('climate')">
-      <div class="icon">🌍</div>
-      <div class="name">기후변화<br>완화와 적응</div>
-      <div class="count">130문제</div>
-    </div>
-    <div class="subject-card selected" id="card-esg" onclick="toggleSubject('esg')">
-      <div class="icon">📊</div>
-      <div class="name">ESG와<br>미래가치 창출</div>
-      <div class="count">46문제</div>
-    </div>
-    <div class="subject-card" id="card-extra" onclick="toggleSubject('extra')">
-      <div class="icon">📝</div>
-      <div class="name">기출문제</div>
-      <div class="count">40문제</div>
-    </div>
-    <div class="subject-card selected" id="card-both" onclick="selectBoth()">
-      <div class="icon">🔀</div>
-      <div class="name">전체 랜덤</div>
-      <div class="count">216문제</div>
-    </div>
-  </div>
+  <div class="section-label">주차 선택 <span id="pickCount"></span></div>
+  <div class="week-grid" id="weekGrid"></div>
+
+  <div class="section-label">문제 유형</div>
+  <div class="week-grid" id="kindGrid"></div>
 
   <div class="section-label">학습 모드</div>
   <div class="mode-grid">
     <button class="mode-btn" onclick="startQuiz()">
       <div class="mode-icon">🎲</div>
       <div class="mode-name">랜덤 퀴즈</div>
-      <div class="mode-desc">선택한 과목에서 20문제를 랜덤으로 출제</div>
+      <div class="mode-desc">선택한 주차에서 20문제를 랜덤으로 출제</div>
     </button>
     <button class="mode-btn" onclick="showSearch()">
       <div class="mode-icon">🔍</div>
@@ -666,7 +656,7 @@
     <button class="mode-btn" onclick="startFullQuiz()">
       <div class="mode-icon">📚</div>
       <div class="mode-name">전체 풀기</div>
-      <div class="mode-desc">선택한 과목의 모든 문제를 순서대로 풀기</div>
+      <div class="mode-desc">선택한 주차의 모든 문제를 순서대로 풀기</div>
     </button>
     <button class="mode-btn" onclick="showAnswerSheet()">
       <div class="mode-icon">📋</div>
@@ -725,7 +715,7 @@
     <div class="result-label" id="resultLabel"></div>
   </div>
   <div class="result-actions">
-    <button class="btn-primary" onclick="startQuiz()">🔄 다시 풀기</button>
+    <button class="btn-primary" onclick="retry()">🔄 다시 풀기</button>
     <button class="btn-secondary" onclick="goHome()">🏠 홈으로 돌아가기</button>
   </div>
 </div>
@@ -735,12 +725,7 @@
   <div class="wrong-note-header">
     <div class="wrong-note-screen-title">📋 문제 + 답 보기</div>
   </div>
-  <div class="sheet-filter" id="sheetFilter">
-    <button class="filter-btn active" id="sf-all" onclick="setSheetFilter('all')">전체</button>
-    <button class="filter-btn" id="sf-climate" onclick="setSheetFilter('climate')">🌍 기후변화</button>
-    <button class="filter-btn" id="sf-esg" onclick="setSheetFilter('esg')">📊 ESG</button>
-    <button class="filter-btn" id="sf-extra" onclick="setSheetFilter('extra')">📝 기출문제</button>
-  </div>
+  <div class="week-grid" id="sheetFilter" style="margin-bottom:16px"></div>
   <div id="sheetContent"></div>
 </div>
 
@@ -761,14 +746,10 @@
   <div class="search-box-wrap">
     <span class="search-icon">🔍</span>
     <input class="search-input" id="searchInput" type="text"
-      placeholder="키워드 입력 (예: 탄소중립, ESG, 파리협정...)"
+      placeholder="키워드 입력 (예: MEA, 흡착, 파리협정...)"
       oninput="doSearch()">
   </div>
-  <div class="search-filter">
-    <button class="filter-btn active" id="filter-all" onclick="setFilter('all')">전체</button>
-    <button class="filter-btn" id="filter-climate" onclick="setFilter('climate')">🌍 기후변화</button>
-    <button class="filter-btn" id="filter-esg" onclick="setFilter('esg')">📊 ESG</button>
-  </div>
+  <div class="week-grid" id="searchFilter" style="margin-bottom:16px"></div>
   <div id="searchResultsArea">
     <div class="empty-state">
       <div class="empty-icon">🔍</div>
@@ -778,388 +759,179 @@
 </div>
 
 <script>
-  // ── 상태 ──
-  let selectedSubjects = ['climate', 'esg'];
-  let sheetFilter = 'all';
-  let quizQuestions = [];
-  let currentIdx = 0;
-  let score = 0;
-  let answered = false;
-  let searchFilter = 'all';
-  const QUIZ_COUNT = 20;
+  const WEEKS = [...new Set(questions.map(q => q.week))];
+  const QUIZ_COUNT = 20, KEY = 'cbt_wrong_ccus';
+  const $ = id => document.getElementById(id);
+  let picked = new Set(WEEKS), kind = 'all', sheetWeek = 0, searchWeek = 0;
+  let quizQuestions = [], currentIdx = 0, score = 0, answered = false, retry = startQuiz;
+  const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const expl = (q, f = esc) => q.kind === 'tf' ? `💡 ${f(tfText(q)).replace(/\n/g, '<br>')}` : `💡 ${f(q.explanation)}<div class="ox-src">교수님 OX ${q.id}번 (${q.oxAnswer}): ${f(q.ox)}<br>📖 ${esc(q.source)}</div>`;
+  // 보기 순서를 매번 섞어 정답 위치를 외우지 않게 한다
+  const mix = q => { const idx = shuffle(q.choices.map((_, i) => i)), o = {...q, choices: idx.map(i => q.choices[i]), answer: idx.indexOf(q.answer - 1) + 1}; if (q.notes) o.notes = idx.map(i => q.notes[i]); return o; };
+  const tfText = q => q.notes.map((n, i) => '①②③④'[i] + ' ' + n).join(String.fromCharCode(10));
 
-  // ── 오답노트 (localStorage) ──
-  function getWrongNote() {
-    try { return JSON.parse(localStorage.getItem('cbt_wrong') || '{}'); } catch { return {}; }
-  }
-  function saveWrongNote(data) {
-    localStorage.setItem('cbt_wrong', JSON.stringify(data));
-  }
-  function addWrong(q) {
-    const note = getWrongNote();
-    const key = q.subject + '_' + q.id;
-    if (note[key]) {
-      note[key].count = (note[key].count || 1) + 1;
-    } else {
-      note[key] = { ...q, count: 1 };
-    }
-    saveWrongNote(note);
-    updateWrongBanner();
-  }
-  function removeWrong(q) {
-    const note = getWrongNote();
-    const key = q.subject + '_' + q.id;
-    delete note[key];
-    saveWrongNote(note);
-    updateWrongBanner();
-  }
+  // ── 오답노트: 문제 번호 → 틀린 횟수 ──
+  function getWrong() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
+  function setWrong(n) { try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {} updateWrongBanner(); }
+  function wrongList() { const n = getWrong(); return questions.filter(q => n[q.id]).map(q => ({...q, count: n[q.id]})); }
   function updateWrongBanner() {
-    const note = getWrongNote();
-    const cnt = Object.keys(note).length;
-    const countEl = document.getElementById('wrongNoteCount');
-    const subEl = document.getElementById('wrongNoteSub');
-    if (countEl) {
-      countEl.textContent = cnt;
-      countEl.classList.toggle('empty', cnt === 0);
-    }
-    if (subEl) {
-      subEl.textContent = cnt > 0 ? `${cnt}개 문제 저장됨 · 탭해서 복습하기` : '틀린 문제를 모아서 복습하세요';
-    }
+    const cnt = wrongList().length;
+    $('wrongNoteCount').textContent = cnt;
+    $('wrongNoteCount').classList.toggle('empty', cnt === 0);
+    $('wrongNoteSub').textContent = cnt ? `${cnt}개 문제 저장됨 · 탭해서 복습하기` : '틀린 문제를 모아서 복습하세요';
   }
 
-  // ── 과목 선택 ──
-  function toggleSubject(sub) {
-    if (selectedSubjects.length === 1 && selectedSubjects[0] === sub) {
-      selectedSubjects = ['climate', 'esg'];
-    } else {
-      selectedSubjects = [sub];
-    }
-    updateSubjectCards();
+  // ── 주차 선택 ──
+  function chips(el, isOn, fn) {
+    el.innerHTML = '';
+    [0, ...WEEKS].forEach(w => {
+      const b = document.createElement('button');
+      b.className = 'filter-btn' + (isOn(w) ? ' active' : '');
+      b.textContent = w ? w + '주차' : '전체';
+      b.onclick = () => fn(w);
+      el.appendChild(b);
+    });
+  }
+  function renderWeeks() {
+    const all = picked.size === WEEKS.length;
+    chips($('weekGrid'), w => w ? !all && picked.has(w) : all, w => {
+      if (!w) picked = new Set(WEEKS);
+      else if (all) picked = new Set([w]);
+      else { picked.has(w) ? picked.delete(w) : picked.add(w); if (!picked.size) picked = new Set(WEEKS); }
+      renderWeeks();
+    });
+    updateCount();
+  }
+  function updateCount() { $('pickCount').textContent = `· ${pool().length}문제`; }
+  function renderKinds() {
+    const L = {all: '전체', mc: '4지선다', tf: '옳은/옳지 않은 것 고르기'};
+    $('kindGrid').innerHTML = '';
+    Object.keys(L).forEach(k => { const b = document.createElement('button'); b.className = 'filter-btn' + (kind === k ? ' active' : ''); b.textContent = L[k]; b.onclick = () => { kind = k; renderKinds(); updateCount(); }; $('kindGrid').appendChild(b); });
+  }
+  function pool() { return questions.filter(q => picked.has(q.week) && (kind === 'all' || q.kind === kind)); }
+
+  function begin(list, again) {
+    quizQuestions = list.map(mix); retry = again; currentIdx = 0; score = 0;
+    showScreen('quizScreen'); renderQuestion();
+  }
+  function startFullQuiz() { begin(pool(), startFullQuiz); }
+  function startQuiz() { begin(shuffle(pool()).slice(0, QUIZ_COUNT), startQuiz); }
+  function startWrongQuiz() {
+    const l = wrongList();
+    if (!l.length) { showWrongNote(); return; }
+    begin(shuffle(l), startWrongQuiz);
   }
 
-  function selectBoth() {
-    selectedSubjects = ['climate', 'esg', 'extra'];
-    updateSubjectCards();
-  }
-
-  function updateSubjectCards() {
-    document.getElementById('card-climate').classList.toggle('selected', selectedSubjects.includes('climate'));
-    document.getElementById('card-esg').classList.toggle('selected', selectedSubjects.includes('esg'));
-    document.getElementById('card-extra').classList.toggle('selected', selectedSubjects.includes('extra'));
-    const both = selectedSubjects.includes('climate') && selectedSubjects.includes('esg') && selectedSubjects.includes('extra');
-    document.getElementById('card-both').classList.toggle('selected', both);
-  }
-
-  // ── 전체 풀기 ──
-  function startFullQuiz() {
-    let pool = [];
-    if (selectedSubjects.includes('climate')) pool = pool.concat(questions.climate.map(q => ({...q, subject:'climate'})));
-    if (selectedSubjects.includes('esg')) pool = pool.concat(questions.esg.map(q => ({...q, subject:'esg'})));
-    if (selectedSubjects.includes('extra')) pool = pool.concat(questions.extra.map(q => ({...q, subject:'extra'})));
-    if (pool.length === 0) { alert('과목을 선택해주세요!'); return; }
-    quizQuestions = pool; // 전체, 셔플 없음
-    currentIdx = 0;
-    score = 0;
-    showScreen('quizScreen');
-    renderQuestion();
-  }
-
-  // ── 퀴즈 시작 ──
-  function startQuiz() {
-    let pool = [];
-    if (selectedSubjects.includes('climate')) {
-      pool = pool.concat(questions.climate.map(q => ({...q, subject: 'climate'})));
-    }
-    if (selectedSubjects.includes('esg')) {
-      pool = pool.concat(questions.esg.map(q => ({...q, subject: 'esg'})));
-    }
-    if (selectedSubjects.includes('extra')) {
-      pool = pool.concat(questions.extra.map(q => ({...q, subject: 'extra'})));
-    }
-    if (pool.length === 0) { alert('과목을 선택해주세요!'); return; }
-
-    pool = pool.sort(() => Math.random() - 0.5);
-    quizQuestions = pool.slice(0, Math.min(QUIZ_COUNT, pool.length));
-    currentIdx = 0;
-    score = 0;
-
-    showScreen('quizScreen');
-    renderQuestion();
-  }
-
-  // ── 문제 렌더링 ──
+  // ── 문제 ──
   function renderQuestion() {
     answered = false;
-    const q = quizQuestions[currentIdx];
-    const total = quizQuestions.length;
-
-    document.getElementById('quizProgress').textContent = `${currentIdx + 1} / ${total}`;
-    document.getElementById('quizScore').textContent = `✅ ${score} / ${currentIdx}`;
-    document.getElementById('progressFill').style.width = `${(currentIdx / total) * 100}%`;
-
-    const subLabel = q.subject === 'climate' ? '🌍 기후변화' : q.subject === 'esg' ? '📊 ESG' : '📝 기출문제';
-    const weekLabel = q.week ? ` · ${q.week}주차` : '';
-    document.getElementById('questionMeta').textContent = subLabel + weekLabel;
-    document.getElementById('questionText').textContent = q.question;
-
-    const container = document.getElementById('choicesContainer');
-    container.innerHTML = '';
-    q.choices.forEach((choice, i) => {
+    const q = quizQuestions[currentIdx], total = quizQuestions.length;
+    $('quizProgress').textContent = `${currentIdx + 1} / ${total}`;
+    $('quizScore').textContent = `✅ ${score} / ${currentIdx}`;
+    $('progressFill').style.width = `${currentIdx / total * 100}%`;
+    $('questionMeta').textContent = `${q.week}주차 · ${q.kind === 'tf' ? '옳은/옳지 않은 것' : q.id + '번'}`;
+    $('questionText').textContent = q.question;
+    $('choicesContainer').innerHTML = '';
+    q.choices.forEach((c, i) => {
       const btn = document.createElement('button');
       btn.className = 'choice-btn';
-      btn.innerHTML = `<span class="num">${i + 1}</span><span>${choice}</span>`;
-      btn.onclick = () => selectAnswer(i + 1, q.answer, q.explanation);
-      container.appendChild(btn);
+      btn.innerHTML = `<span class="num">${i + 1}</span><span>${esc(c)}</span>`;
+      btn.onclick = () => selectAnswer(i + 1);
+      $('choicesContainer').appendChild(btn);
     });
-
-    document.getElementById('explanationBox').classList.remove('show');
-    document.getElementById('skipBtn').style.display = 'inline-block';
-    document.getElementById('nextBtn').style.display = 'none';
+    $('explanationBox').classList.remove('show');
+    $('skipBtn').style.display = 'inline-block';
+    $('nextBtn').style.display = 'none';
+    window.scrollTo(0, 0);
   }
-
-  // ── 답 선택 ──
-  function selectAnswer(selected, correct, explanation) {
+  function selectAnswer(sel) {
     if (answered) return;
     answered = true;
-
-    const btns = document.querySelectorAll('.choice-btn');
-    btns.forEach((btn, i) => {
-      btn.disabled = true;
-      const num = i + 1;
-      if (num === correct) btn.classList.add('show-correct');
-      if (num === selected && selected !== correct) btn.classList.add('wrong');
-      if (num === selected && selected === correct) btn.classList.add('correct');
+    const q = quizQuestions[currentIdx], note = getWrong();
+    document.querySelectorAll('.choice-btn').forEach((b, i) => {
+      b.disabled = true;
+      if (i + 1 === q.answer) b.classList.add(sel === q.answer ? 'correct' : 'show-correct');
+      else if (i + 1 === sel) b.classList.add('wrong');
     });
-
-    if (selected === correct) {
-      score++;
-      removeWrong(quizQuestions[currentIdx]);
-    } else {
-      addWrong(quizQuestions[currentIdx]);
-    }
-
-    if (explanation) {
-      document.getElementById('explanationText').textContent = explanation;
-      document.getElementById('explanationBox').classList.add('show');
-    }
-
-    document.getElementById('skipBtn').style.display = 'none';
-    document.getElementById('nextBtn').style.display = 'inline-block';
+    if (sel === q.answer) { score++; delete note[q.id]; } else note[q.id] = (note[q.id] || 0) + 1;
+    setWrong(note);
+    $('quizScore').textContent = `✅ ${score} / ${currentIdx + 1}`;
+    $('explanationText').innerHTML = expl(q).replace('💡 ', '');
+    $('explanationBox').classList.add('show');
+    $('skipBtn').style.display = 'none';
+    $('nextBtn').style.display = 'inline-block';
   }
-
-  // ── 다음 문제 ──
-  function nextQuestion() {
-    currentIdx++;
-    if (currentIdx >= quizQuestions.length) {
-      showResult();
-    } else {
-      renderQuestion();
-    }
-  }
-
-  // ── 결과 ──
+  function nextQuestion() { ++currentIdx >= quizQuestions.length ? showResult() : renderQuestion(); }
   function showResult() {
-    const total = quizQuestions.length;
-    const pct = Math.round((score / total) * 100);
-    let emoji = '😅'; let label = '조금 더 복습이 필요해요!';
+    const total = quizQuestions.length, pct = Math.round(score / total * 100);
+    let emoji = '😅', label = '조금 더 복습이 필요해요!';
     if (pct >= 90) { emoji = '🏆'; label = '완벽해요! 시험 걱정 없겠는데요?'; }
     else if (pct >= 70) { emoji = '👍'; label = '잘 하고 있어요! 조금만 더!'; }
     else if (pct >= 50) { emoji = '📚'; label = '절반은 맞았어요. 복습이 필요해요!'; }
-
-    document.getElementById('resultEmoji').textContent = emoji;
-    document.getElementById('resultScore').innerHTML = `${score}<span> / ${total}</span>`;
-    document.getElementById('resultLabel').textContent = `정답률 ${pct}% · ${label}`;
-
+    $('resultEmoji').textContent = emoji;
+    $('resultScore').innerHTML = `${score}<span> / ${total}</span>`;
+    $('resultLabel').textContent = `정답률 ${pct}% · ${label}`;
     showScreen('resultScreen');
   }
 
-  // ── 문제+답 한번에 보기 ──
-  function showAnswerSheet() {
-    showScreen('answerSheetScreen');
-    // 현재 선택된 과목에 맞게 필터 초기화
-    if (selectedSubjects.length === 1) {
-      setSheetFilter(selectedSubjects[0]);
-    } else {
-      setSheetFilter('all');
-    }
-  }
-
-  function setSheetFilter(f) {
-    sheetFilter = f;
-    document.querySelectorAll('.sheet-filter .filter-btn').forEach(b => b.classList.remove('active'));
-    document.getElementById('sf-' + f).classList.add('active');
-    renderAnswerSheet();
-  }
-
+  // ── 문제 + 답 ──
+  function showAnswerSheet() { sheetWeek = picked.size === 1 ? [...picked][0] : 0; showScreen('answerSheetScreen'); renderAnswerSheet(); }
   function renderAnswerSheet() {
-    let pool = [];
-    if (sheetFilter === 'all' || sheetFilter === 'climate') pool = pool.concat(questions.climate.map(q => ({...q, subject:'climate'})));
-    if (sheetFilter === 'all' || sheetFilter === 'esg') pool = pool.concat(questions.esg.map(q => ({...q, subject:'esg'})));
-    if (sheetFilter === 'all' || sheetFilter === 'extra') pool = pool.concat(questions.extra.map(q => ({...q, subject:'extra'})));
-
-    const content = document.getElementById('sheetContent');
-    content.innerHTML = `<div class="search-count" style="margin-bottom:12px">총 <b>${pool.length}개</b> 문제</div>` +
-      pool.map((q, idx) => {
-        const subLabel = q.subject === 'climate' ? '🌍 기후변화' + (q.week ? ' ' + q.week + '주' : '') : q.subject === 'esg' ? '📊 ESG' : '📝 기출문제';
-        const badgeClass = q.subject === 'climate' ? 'badge-climate' : q.subject === 'esg' ? 'badge-esg' : 'badge-extra';
-        return `
-          <div class="sheet-item">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-              <span class="sheet-item-num">Q${idx + 1}</span>
-              <span class="result-badge ${badgeClass}">${subLabel}</span>
-            </div>
-            <div class="sheet-item-q">${q.question}</div>
-            ${q.choices.map((c, i) => `
-              <div class="sheet-choice ${i + 1 === q.answer ? 'answer' : ''}">
-                <span class="sheet-choice-num">${i + 1}.</span>
-                <span>${c}${i + 1 === q.answer ? ' ✅' : ''}</span>
-              </div>
-            `).join('')}
-            ${q.explanation ? `<div class="result-explanation" style="margin-top:10px">💡 ${q.explanation}</div>` : ''}
-          </div>`;
-      }).join('');
+    chips($('sheetFilter'), w => w === sheetWeek, w => { sheetWeek = w; renderAnswerSheet(); });
+    const l = questions.filter(q => !sheetWeek || q.week === sheetWeek);
+    $('sheetContent').innerHTML = `<div class="search-count" style="margin-bottom:12px">총 <b>${l.length}개</b> 문제</div>` + l.map(q => `
+      <div class="sheet-item">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><span class="sheet-item-num">${q.kind === 'tf' ? '진위 ' + (q.id - 100) : 'Q' + q.id}</span><span class="result-badge badge-esg">${q.week}주차</span></div>
+        <div class="sheet-item-q">${esc(q.question)}</div>
+        ${q.choices.map((c, i) => `<div class="sheet-choice ${i + 1 === q.answer ? 'answer' : ''}"><span class="sheet-choice-num">${i + 1}.</span><span>${esc(c)}${i + 1 === q.answer ? ' ✅' : ''}</span></div>`).join('')}
+        <div class="result-explanation" style="margin-top:10px">${expl(q)}</div>
+      </div>`).join('');
   }
 
-  // ── 오답노트 화면 ──
-  function showWrongNote() {
-    showScreen('wrongNoteScreen');
-    renderWrongNote();
-  }
+  const body = (q, f) => q.choices.map((c, i) => `<div class="result-choice ${i + 1 === q.answer ? 'answer' : ''}"><span>${i + 1}.</span><span>${f(c)}${i + 1 === q.answer ? ' ✅' : ''}</span></div>`).join('') + `<div class="result-explanation">${expl(q, f)}</div>`;
+
+  // ── 오답노트 ──
+  function showWrongNote() { showScreen('wrongNoteScreen'); renderWrongNote(); }
   function renderWrongNote() {
-    const note = getWrongNote();
-    const items = Object.values(note);
-    const list = document.getElementById('wrongNoteList');
-    const btn = document.getElementById('wrongQuizBtn');
-    if (items.length === 0) {
-      list.innerHTML = `<div class="empty-state"><div class="empty-icon">🎉</div><p>오답노트가 비어있어요!<br>틀린 문제가 없거나 다 맞췄어요.</p></div>`;
-      btn.disabled = true;
-      btn.style.opacity = '0.4';
-      return;
-    }
-    btn.disabled = false;
-    btn.style.opacity = '1';
-    btn.textContent = `틀린 문제 ${items.length}개 다시 풀기`;
-    list.innerHTML = items.map((q, idx) => {
-      const subLabel = q.subject === 'climate' ? '🌍 기후변화' : q.subject === 'esg' ? '📊 ESG' : '📝 기출문제';
-      return `
-        <div class="wrong-item" id="wi-${idx}" onclick="toggleWrongItem(${idx})">
-          <div class="wrong-item-header">
-            <span class="result-badge ${q.subject === 'climate' ? 'badge-climate' : 'badge-esg'}">${subLabel}</span>
-            <div class="wrong-item-question">${q.question}</div>
-            <span class="wrong-count-tag">×${q.count}</span>
-          </div>
-          <div class="wrong-item-body">
-            ${q.choices.map((c, i) => `
-              <div class="result-choice ${i + 1 === q.answer ? 'answer' : ''}">
-                <span>${i + 1}.</span><span>${c}${i + 1 === q.answer ? ' ✅' : ''}</span>
-              </div>
-            `).join('')}
-            ${q.explanation ? `<div class="result-explanation">💡 ${q.explanation}</div>` : ''}
-          </div>
-        </div>`;
-    }).join('');
+    const l = wrongList(), btn = $('wrongQuizBtn');
+    btn.disabled = !l.length; btn.style.opacity = l.length ? '1' : '0.4';
+    btn.textContent = l.length ? `틀린 문제 ${l.length}개 다시 풀기` : '틀린 문제만 다시 풀기';
+    $('wrongNoteList').innerHTML = l.length ? l.map(q => `
+      <div class="wrong-item" onclick="this.classList.toggle('expanded')">
+        <div class="wrong-item-header"><span class="result-badge badge-esg">${q.week}주차</span><div class="wrong-item-question">${esc(q.question)}</div><span class="wrong-count-tag">×${q.count}</span></div>
+        <div class="wrong-item-body">${body(q, esc)}</div>
+      </div>`).join('') : `<div class="empty-state"><div class="empty-icon">🎉</div><p>오답노트가 비어있어요!</p></div>`;
   }
-  function toggleWrongItem(idx) {
-    document.getElementById('wi-' + idx).classList.toggle('expanded');
-  }
-  function clearWrongNote() {
-    if (!confirm('오답노트를 전체 초기화할까요?')) return;
-    localStorage.removeItem('cbt_wrong');
-    updateWrongBanner();
-    renderWrongNote();
-  }
-  function startWrongQuiz() {
-    const note = getWrongNote();
-    const items = Object.values(note);
-    if (items.length === 0) { alert('오답노트가 비어있어요!'); return; }
-    const pool = items.sort(() => Math.random() - 0.5);
-    quizQuestions = pool.slice(0, Math.min(QUIZ_COUNT, pool.length));
-    currentIdx = 0;
-    score = 0;
-    showScreen('quizScreen');
-    renderQuestion();
-  }
+  function clearWrongNote() { if (confirm('오답노트를 전체 초기화할까요?')) { setWrong({}); renderWrongNote(); } }
 
   // ── 검색 ──
-  function showSearch() {
-    showScreen('searchScreen');
-    document.getElementById('searchInput').focus();
-  }
-
-  function setFilter(f) {
-    searchFilter = f;
-    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-    document.getElementById('filter-' + f).classList.add('active');
-    doSearch();
-  }
-
+  function showSearch() { showScreen('searchScreen'); doSearch(); $('searchInput').focus(); }
   function doSearch() {
-    const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
-    const area = document.getElementById('searchResultsArea');
-
-    if (!keyword) {
-      area.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p>키워드를 입력하면 관련 문제가 나타납니다</p></div>`;
-      return;
-    }
-
-    let pool = [];
-    if (searchFilter !== 'esg' && searchFilter !== 'extra') pool = pool.concat(questions.climate.map(q => ({...q, subject:'climate'})));
-    if (searchFilter !== 'climate' && searchFilter !== 'extra') pool = pool.concat(questions.esg.map(q => ({...q, subject:'esg'})));
-    if (searchFilter !== 'climate' && searchFilter !== 'esg') pool = pool.concat(questions.extra.map(q => ({...q, subject:'extra'})));
-
-    const results = pool.filter(q => {
-      const text = [q.question, ...q.choices, q.explanation || ''].join(' ').toLowerCase();
-      return text.includes(keyword);
-    });
-
-    if (results.length === 0) {
-      area.innerHTML = `<div class="empty-state"><div class="empty-icon">😶</div><p>'${keyword}' 관련 문제가 없어요</p></div>`;
-      return;
-    }
-
-    const highlight = (text) => text.replace(new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'),
-      m => `<mark>${m}</mark>`);
-
-    area.innerHTML = `<div class="search-count">🔎 <b>${results.length}개</b> 문제 발견</div>
-      <div class="search-results">
-        ${results.map((q, idx) => `
-          <div class="result-item" id="ri-${idx}" onclick="toggleResult(${idx})">
-            <div class="result-item-header">
-              <span class="result-badge ${q.subject === 'climate' ? 'badge-climate' : q.subject === 'esg' ? 'badge-esg' : 'badge-extra'}">
-                ${q.subject === 'climate' ? '🌍 기후변화' + (q.week ? ' ' + q.week + '주' : '') : q.subject === 'esg' ? '📊 ESG' : '📝 기출문제'}
-              </span>
-              <div class="result-item-question">${highlight(q.question)}</div>
-            </div>
-            <div class="result-item-body">
-              ${q.choices.map((c, i) => `
-                <div class="result-choice ${i + 1 === q.answer ? 'answer' : ''}">
-                  <span>${i + 1}.</span><span>${highlight(c)}${i + 1 === q.answer ? ' ✅' : ''}</span>
-                </div>
-              `).join('')}
-              ${q.explanation ? `<div class="result-explanation">💡 ${highlight(q.explanation)}</div>` : ''}
-            </div>
-          </div>
-        `).join('')}
-      </div>`;
-  }
-
-  function toggleResult(idx) {
-    const el = document.getElementById('ri-' + idx);
-    el.classList.toggle('expanded');
+    chips($('searchFilter'), w => w === searchWeek, w => { searchWeek = w; doSearch(); });
+    const kw = $('searchInput').value.trim(), area = $('searchResultsArea');
+    if (!kw) { area.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p>키워드를 입력하면 관련 문제가 나타납니다</p></div>`; return; }
+    const l = questions.filter(q => (!searchWeek || q.week === searchWeek) && [q.question, ...q.choices, q.explanation, q.ox || ''].join(' ').toLowerCase().includes(kw.toLowerCase()));
+    if (!l.length) { area.innerHTML = `<div class="empty-state"><div class="empty-icon">😶</div><p>'${esc(kw)}' 관련 문제가 없어요</p></div>`; return; }
+    const re = new RegExp('(' + kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+    const hl = t => t.split(re).map((p, i) => i % 2 ? `<mark>${esc(p)}</mark>` : esc(p)).join('');
+    area.innerHTML = `<div class="search-count">🔎 <b>${l.length}개</b> 문제 발견</div><div class="search-results">` + l.map(q => `
+      <div class="result-item" onclick="this.classList.toggle('expanded')">
+        <div class="result-item-header"><span class="result-badge badge-esg">${q.week}주차</span><div class="result-item-question">${hl(q.question)}</div></div>
+        <div class="result-item-body">${body(q, hl)}</div>
+      </div>`).join('') + '</div>';
   }
 
   // ── 화면 전환 ──
   function showScreen(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-    document.getElementById(id).classList.add('active');
-    document.getElementById('backBtn').style.display = id === 'homeScreen' ? 'none' : 'block';
+    $(id).classList.add('active');
+    $('backBtn').style.display = id === 'homeScreen' ? 'none' : 'block';
     window.scrollTo(0, 0);
   }
-
   function goHome() { showScreen('homeScreen'); updateWrongBanner(); }
 
-  // ── 초기화 ──
-  updateWrongBanner();
+  renderWeeks(); renderKinds(); updateCount(); updateWrongBanner();
 </script>
 </body>
 </html>
