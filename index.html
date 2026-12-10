@@ -766,7 +766,11 @@
   let quizQuestions = [], currentIdx = 0, score = 0, answered = false, retry = startQuiz;
   const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const expl = (q, f = esc) => q.kind === 'tf' ? `💡 ${f(tfText(q)).replace(/\n/g, '<br>')}` : `💡 ${f(q.explanation)}<div class="ox-src">교수님 OX ${q.id}번 (${q.oxAnswer}): ${f(q.ox)}<br>📖 ${esc(q.source)}</div>`;
+  // 고르기 문제는 보기마다 교수님 OX 원문을 붙인다 (원문 오타는 공백·'띠'만 맞춰 찾고, 보여줄 땐 원문 그대로)
+  const norm = s => s.replace(/\s/g, '').replace('할띠', '할때');
+  const OX = new Map(questions.filter(q => q.ox).map(q => [norm(q.ox), q]));
+  const oxLine = (c, f) => { const o = OX.get(norm(c)); return o ? `<div class="ox-src" style="margin:2px 0 10px;padding-top:0;border:0">교수님 OX ${o.id}번 (${o.oxAnswer}): ${f(o.ox)}</div>` : '<br>'; };
+  const expl = (q, f = esc) => q.kind === 'tf' ? `💡 ${q.notes.map((n, i) => '①②③④'[i] + ' ' + f(n) + oxLine(q.choices[i], f)).join('')}` : `💡 ${f(q.explanation)}<div class="ox-src">교수님 OX ${q.id}번 (${q.oxAnswer}): ${f(q.ox)}<br>📖 ${esc(q.source)}</div>`;
   // 보기 순서를 매번 섞어 정답 위치를 외우지 않게 한다
   const mix = q => { const idx = shuffle(q.choices.map((_, i) => i)), o = {...q, choices: idx.map(i => q.choices[i]), answer: idx.indexOf(q.answer - 1) + 1}; if (q.notes) o.notes = idx.map(i => q.notes[i]); return o; };
   const tfText = q => q.notes.map((n, i) => '①②③④'[i] + ' ' + n).join(String.fromCharCode(10));
