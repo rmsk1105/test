@@ -663,6 +663,11 @@
       <div class="mode-name">문제 + 답 보기</div>
       <div class="mode-desc">모든 문제와 정답을 한 페이지에서 확인</div>
     </button>
+    <button class="mode-btn" onclick="showOxSheet()">
+      <div class="mode-icon">📜</div>
+      <div class="mode-name">교수님 OX 원문</div>
+      <div class="mode-desc">OX 80문장과 답을 번호순으로 전부 보기</div>
+    </button>
   </div>
 
   <div class="section-label">오답 관리</div>
@@ -723,7 +728,7 @@
 <!-- ══════════════ 문제+답 보기 화면 ══════════════ -->
 <div class="screen" id="answerSheetScreen">
   <div class="wrong-note-header">
-    <div class="wrong-note-screen-title">📋 문제 + 답 보기</div>
+    <div class="wrong-note-screen-title" id="sheetTitle">📋 문제 + 답 보기</div>
   </div>
   <div class="week-grid" id="sheetFilter" style="margin-bottom:16px"></div>
   <div id="sheetContent"></div>
@@ -762,7 +767,7 @@
   const WEEKS = [...new Set(questions.map(q => q.week))];
   const QUIZ_COUNT = 20, KEY = 'cbt_wrong_ccus';
   const $ = id => document.getElementById(id);
-  let picked = new Set(WEEKS), kind = 'all', sheetWeek = 0, searchWeek = 0;
+  let picked = new Set(WEEKS), kind = 'all', sheetWeek = 0, searchWeek = 0, sheetOx = false;
   let quizQuestions = [], currentIdx = 0, score = 0, answered = false, retry = startQuiz;
   const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -770,15 +775,17 @@
   const norm = s => s.replace(/\s/g, '').replace('할띠', '할때');
   const OX = new Map(questions.filter(q => q.ox).map(q => [norm(q.ox), q]));
   const oxLine = (c, f) => { const o = OX.get(norm(c)); return o ? `<div class="ox-src" style="margin:2px 0 10px;padding-top:0;border:0">교수님 OX ${o.id}번 (${o.oxAnswer}): ${f(o.ox)}</div>` : '<br>'; };
-  const expl = (q, f = esc) => q.kind === 'tf' ? `💡 ${q.notes.map((n, i) => '①②③④'[i] + ' ' + f(n) + oxLine(q.choices[i], f)).join('')}` : `💡 ${f(q.explanation)}<div class="ox-src">교수님 OX ${q.id}번 (${q.oxAnswer}): ${f(q.ox)}<br>📖 ${esc(q.source)}</div>`;
+  const expl = (q, f = esc) => q.kind === 'ox' ? `💡 ${f(q.explanation)}<div class="ox-src">교수님 OX ${q.num}번 (${q.answer === 1 ? 'O' : 'X'})<br>📖 ${esc(q.source)}</div>` : q.kind === 'tf' ? `💡 ${q.notes.map((n, i) => '①②③④'[i] + ' ' + f(n) + oxLine(q.choices[i], f)).join('')}` : `💡 ${f(q.explanation)}<div class="ox-src">교수님 OX ${q.id}번 (${q.oxAnswer}): ${f(q.ox)}<br>📖 ${esc(q.source)}</div>`;
+  // OX 맞추기: 교수님 원문 한 문장이 한 문제
+  const OXQS = questions.filter(q => q.ox).map(q => ({ id: 'ox' + q.id, num: q.id, week: q.week, kind: 'ox', question: q.ox, choices: ['O (맞다)', 'X (틀리다)'], answer: q.oxAnswer === 'O' ? 1 : 2, explanation: q.explanation, source: q.source }));
   // 보기 순서를 매번 섞어 정답 위치를 외우지 않게 한다
-  const mix = q => { const idx = shuffle(q.choices.map((_, i) => i)), o = {...q, choices: idx.map(i => q.choices[i]), answer: idx.indexOf(q.answer - 1) + 1}; if (q.notes) o.notes = idx.map(i => q.notes[i]); return o; };
+  const mix = q => { if (q.kind === 'ox') return q; const idx = shuffle(q.choices.map((_, i) => i)), o = {...q, choices: idx.map(i => q.choices[i]), answer: idx.indexOf(q.answer - 1) + 1}; if (q.notes) o.notes = idx.map(i => q.notes[i]); return o; };
   const tfText = q => q.notes.map((n, i) => '①②③④'[i] + ' ' + n).join(String.fromCharCode(10));
 
   // ── 오답노트: 문제 번호 → 틀린 횟수 ──
   function getWrong() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
   function setWrong(n) { try { localStorage.setItem(KEY, JSON.stringify(n)); } catch {} updateWrongBanner(); }
-  function wrongList() { const n = getWrong(); return questions.filter(q => n[q.id]).map(q => ({...q, count: n[q.id]})); }
+  function wrongList() { const n = getWrong(); return [...questions, ...OXQS].filter(q => n[q.id]).map(q => ({...q, count: n[q.id]})); }
   function updateWrongBanner() {
     const cnt = wrongList().length;
     $('wrongNoteCount').textContent = cnt;
@@ -809,11 +816,11 @@
   }
   function updateCount() { $('pickCount').textContent = `· ${pool().length}문제`; }
   function renderKinds() {
-    const L = {all: '전체', mc: '4지선다', tf: '옳은/옳지 않은 것 고르기'};
+    const L = {all: '전체', mc: '4지선다', tf: '옳은/옳지 않은 것 고르기', ox: 'OX 맞추기'};
     $('kindGrid').innerHTML = '';
     Object.keys(L).forEach(k => { const b = document.createElement('button'); b.className = 'filter-btn' + (kind === k ? ' active' : ''); b.textContent = L[k]; b.onclick = () => { kind = k; renderKinds(); updateCount(); }; $('kindGrid').appendChild(b); });
   }
-  function pool() { return questions.filter(q => picked.has(q.week) && (kind === 'all' || q.kind === kind)); }
+  function pool() { return (kind === 'ox' ? OXQS : questions).filter(q => picked.has(q.week) && (kind === 'all' || q.kind === kind)); }
 
   function begin(list, again) {
     quizQuestions = list.map(mix); retry = again; currentIdx = 0; score = 0;
@@ -834,7 +841,7 @@
     $('quizProgress').textContent = `${currentIdx + 1} / ${total}`;
     $('quizScore').textContent = `✅ ${score} / ${currentIdx}`;
     $('progressFill').style.width = `${currentIdx / total * 100}%`;
-    $('questionMeta').textContent = `${q.week}주차 · ${q.kind === 'tf' ? '옳은/옳지 않은 것' : q.id + '번'}`;
+    $('questionMeta').textContent = `${q.week}주차 · ${q.kind === 'tf' ? '옳은/옳지 않은 것' : q.kind === 'ox' ? 'OX ' + q.num + '번' : q.id + '번'}`;
     $('questionText').textContent = q.question;
     $('choicesContainer').innerHTML = '';
     q.choices.forEach((c, i) => {
@@ -880,9 +887,20 @@
   }
 
   // ── 문제 + 답 ──
-  function showAnswerSheet() { sheetWeek = picked.size === 1 ? [...picked][0] : 0; showScreen('answerSheetScreen'); renderAnswerSheet(); }
+  function showAnswerSheet() { sheetOx = false; $('sheetTitle').textContent = '📋 문제 + 답 보기'; sheetWeek = picked.size === 1 ? [...picked][0] : 0; showScreen('answerSheetScreen'); renderAnswerSheet(); }
+  function showOxSheet() { sheetOx = true; $('sheetTitle').textContent = '📜 교수님 OX 원문'; sheetWeek = picked.size === 1 ? [...picked][0] : 0; showScreen('answerSheetScreen'); renderAnswerSheet(); }
   function renderAnswerSheet() {
     chips($('sheetFilter'), w => w === sheetWeek, w => { sheetWeek = w; renderAnswerSheet(); });
+    if (sheetOx) {
+      const o = OXQS.filter(q => !sheetWeek || q.week === sheetWeek);
+      $('sheetContent').innerHTML = `<div class="search-count" style="margin-bottom:12px">총 <b>${o.length}개</b> 원문</div>` + o.map(q => `
+      <div class="sheet-item">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><span class="sheet-item-num">${q.num}번 · ${q.answer === 1 ? 'O' : 'X'}</span><span class="result-badge badge-esg">${q.week}주차</span></div>
+        <div class="sheet-item-q" style="margin-bottom:0">${esc(q.question)}</div>
+        ${q.answer === 2 ? `<div class="result-explanation" style="margin-top:10px">💡 ${esc(q.explanation)}</div>` : ''}
+      </div>`).join('');
+      return;
+    }
     const l = questions.filter(q => !sheetWeek || q.week === sheetWeek);
     $('sheetContent').innerHTML = `<div class="search-count" style="margin-bottom:12px">총 <b>${l.length}개</b> 문제</div>` + l.map(q => `
       <div class="sheet-item">
